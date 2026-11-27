@@ -1,0 +1,14 @@
+TraceX - quick start (Windows: use "py" instead of "python3" and venv\Scripts\activate)
+
+1. python3 -m venv venv
+2. source venv/bin/activate            (Windows: venv\Scripts\activate)
+3. pip install -r requirements.txt
+4. python3 run_all.py                  (about 4-6 minutes; use --quick for a 1 minute test run)
+5. python3 app.py                      then open http://127.0.0.1:5000
+
+Useful extras
+  python3 ml/predict.py "sab chat delete kar de"      classify a message from the terminal
+  python3 -m pytest -q tests                           run the automatic tests
+  python3 ml/build_dataset.py 20000                    make a bigger dataset (100,000 rows)
+  python3 ml/train_models.py                           retrain and compare all models
+  open reports/ and models/metrics.json                charts and numbers from the last training run

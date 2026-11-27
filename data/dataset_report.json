@@ -1,0 +1,24 @@
+{
+ "rows": 40000,
+ "by_split": {
+  "test": 5773,
+  "train": 28500,
+  "val": 5727
+ },
+ "by_label": {
+  "evasion": 8000,
+  "financial": 8000,
+  "narcotics": 8000,
+  "threat": 8000,
+  "normal": 8000
+ },
+ "by_kind": {
+  "explicit": 20800,
+  "coded": 11200,
+  "hardneg": 3600,
+  "plain": 4400
+ },
+ "frames": 296,
+ "text_shared_across_splits": 0,
+ "mean_words": 11.6
+}
