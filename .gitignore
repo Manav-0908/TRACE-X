@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+.env
+data/tracex.db
+data/bulk.db
+models/*.joblib
+*.bin
+.pytest_cache/
