@@ -200,6 +200,7 @@ def audit(conn, user, action, detail="", commit=True):
         conn.commit()
 
 
+
 def bulk_insert(
     conn,
     table,
@@ -208,29 +209,21 @@ def bulk_insert(
     batch_size=5000,
     commit=True
 ):
-    """
-    Insert large datasets in batches.
+    """Insert records in batches with safe transaction handling."""
 
-    rows must contain dictionaries with the requested
-    column names, or sequences in the same column order.
-
-    Returns the number of inserted records.
-    """
-    if batch_size < 1:
+    if not isinstance(batch_size, int) or batch_size < 1:
         raise ValueError("batch_size must be greater than zero")
 
     if not columns:
         raise ValueError("At least one column is required")
 
-    # Validate table and column names against the database.
+    if len(set(columns)) != len(columns):
+        raise ValueError("Duplicate column names are not allowed")
+
     valid_tables = {
         row["name"]
         for row in conn.execute(
-            """
-            SELECT name
-            FROM sqlite_master
-            WHERE type = 'table'
-            """
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
         )
     }
 
@@ -239,13 +232,8 @@ def bulk_insert(
 
     valid_columns = {
         row["name"]
-        for row in conn.execute(
-            f'PRAGMA table_info("{table}")'
-        )
+        for row in conn.execute(f'PRAGMA table_info("{table}")')
     }
-
-    if len(set(columns)) != len(columns):
-        raise ValueError("Duplicate column names are not allowed")
 
     if not set(columns).issubset(valid_columns):
         raise ValueError("One or more columns do not exist")
@@ -258,13 +246,19 @@ def bulk_insert(
         f'VALUES ({placeholders})'
     )
 
-    total_inserted = 0
-    iterator = iter(rows)
+    started_transaction = not conn.in_transaction
+
+    if started_transaction:
+        conn.execute("BEGIN")
 
     savepoint = "tracex_bulk_insert"
     conn.execute(f"SAVEPOINT {savepoint}")
 
+    total_inserted = 0
+
     try:
+        iterator = iter(rows)
+
         while True:
             batch = list(islice(iterator, batch_size))
 
@@ -275,27 +269,34 @@ def bulk_insert(
 
             for row in batch:
                 if isinstance(row, dict):
-                    values.append(tuple(row[column] for column in columns))
+                    values.append(
+                        tuple(row[column] for column in columns)
+                    )
                 else:
                     values.append(tuple(row))
 
                 if len(values[-1]) != len(columns):
-                    raise ValueError("Row length does not match columns")
+                    raise ValueError(
+                        "Row length does not match columns"
+                    )
 
             conn.executemany(sql, values)
             total_inserted += len(values)
 
-        if commit:
-            conn.execute(f"RELEASE SAVEPOINT {savepoint}")
+        conn.execute(f"RELEASE SAVEPOINT {savepoint}")
+
+        if commit and started_transaction:
             conn.commit()
-        else:
-            conn.execute(f"RELEASE SAVEPOINT {savepoint}")
 
         return total_inserted
 
     except Exception:
         conn.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
         conn.execute(f"RELEASE SAVEPOINT {savepoint}")
+
+        if started_transaction:
+            conn.rollback()
+
         raise
 
 
